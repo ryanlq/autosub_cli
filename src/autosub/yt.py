@@ -89,7 +89,8 @@ def fetch_subtitle(url: str, info: dict, langs: list[str], prefer: str,
         ydl.download([url])
 
     srts = sorted(glob.glob(f"{workdir}/{outbase}*.srt"))
-    return srts[0] if srts else _vtt_fallback(workdir, outbase, lang)
+    path = srts[0] if srts else _vtt_fallback(workdir, outbase, lang)
+    return (path, kind) if path else None
 
 
 def _vtt_fallback(workdir: str, outbase: str, lang: str) -> str | None:

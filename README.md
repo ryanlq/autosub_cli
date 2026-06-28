@@ -45,7 +45,7 @@ autosub "https://..." -o myvideo -m whisper-base-int8 --keep-audio
 | 选项 | 说明 | 默认 |
 |------|------|------|
 | `--sub-lang <a,b>` | 优先的字幕语言 | `zh,en` |
-| `--prefer <manual\|auto\|any>` | 字幕来源优先级 | `manual` |
+| `--prefer <manual\|auto\|any>` | 字幕来源优先级(自动字幕会自动去重) | `any` |
 | `--no-subs` | 跳过字幕搜索,直接 ASR | 关 |
 | `-f, --format <text\|srt\|json>` | 输出格式 | `srt` |
 | `-o, --output <BASE>` | 输出文件名(无扩展名) | 视频标题 |

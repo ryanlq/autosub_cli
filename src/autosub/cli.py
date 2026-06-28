@@ -11,7 +11,7 @@ from pathlib import Path
 
 import typer
 
-from . import asr_run, yt
+from . import asr_run, subs, yt
 
 app = typer.Typer(
     name="autosub",
@@ -35,7 +35,7 @@ def _sanitize(s: str) -> str:
 def fetch(
     url: str = typer.Argument(..., help="video URL (YouTube, Bilibili, …)"),
     sub_lang: str = typer.Option("zh,en", "--sub-lang", help="caption languages to prefer (comma-sep)"),
-    prefer: str = typer.Option("manual", "--prefer", help="manual|auto|any — caption source priority"),
+    prefer: str = typer.Option("any", "--prefer", help="manual|auto|any — caption source priority"),
     no_subs: bool = typer.Option(False, "--no-subs", help="skip caption search, always ASR"),
     fmt: str = typer.Option("srt", "--format", "-f", help="text|srt|json"),
     output: str = typer.Option(None, "--output", "-o", help="output base name (no extension)"),
@@ -49,6 +49,7 @@ def fetch(
     """Produce subtitles for a URL — existing captions first, ASR as fallback."""
     if fmt not in ("text", "srt", "json"):
         _err(f"invalid --format '{fmt}' (use text|srt|json)")
+    ext = {"text": "txt", "srt": "srt", "json": "json"}[fmt]
     if prefer not in ("manual", "auto", "any"):
         _err(f"invalid --prefer '{prefer}' (use manual|auto|any)")
 
@@ -73,16 +74,23 @@ def fetch(
         if not no_subs:
             langs = [l.strip() for l in sub_lang.split(",") if l.strip()]
             log(f"[subs] searching {','.join(langs) or '(any)'} ({prefer}) ...")
-            srt = None
+            res = None
             try:
-                srt = yt.fetch_subtitle(url, info, langs, prefer, base, workdir)
+                res = yt.fetch_subtitle(url, info, langs, prefer, base, workdir)
             except Exception as e:
                 log(f"[subs] caption fetch error: {e}")
-            if srt:
-                final = f"{base}.srt"
-                if srt != final:
-                    shutil.move(srt, final)
-                log(f"[done] captions → {final}")
+            if res:
+                srt_path, kind = res
+                cues = subs.parse_srt(srt_path)
+                if kind == "auto":
+                    n_before = len(cues)
+                    cues = subs.clean(cues)
+                    log(f"[subs] auto-caption: deduped {n_before} → {len(cues)} cues")
+                final = f"{base}.{ext}"
+                content = {"srt": subs.to_srt, "text": subs.to_text,
+                           "json": subs.to_json}[fmt](cues)
+                Path(final).write_text(content, encoding="utf-8")
+                log(f"[done] captions ({kind}) → {final}")
                 print(final)
                 return
             log("[subs] none usable → falling back to ASR")
@@ -95,7 +103,7 @@ def fetch(
         log(f"[audio] {Path(audio).name}")
 
         # 3. ASR
-        final = f"{base}.{fmt}"
+        final = f"{base}.{ext}"
         log("[asr] transcribing ...")
         try:
             asr_run.run(audio, final, fmt=fmt, language=language,

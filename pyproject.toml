@@ -1,6 +1,6 @@
 [project]
 name = "autosub"
-version = "0.1.0"
+version = "0.1.1"
 description = "URL → subtitles: grab existing captions, else download audio/video and ASR it (via the `asr` CLI)."
 readme = "README.md"
 requires-python = ">=3.10"
